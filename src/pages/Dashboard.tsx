@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { usersApi, rolesApi, User, Role } from '@/lib/api';
+import { mockUsers, mockRoles } from '@/lib/mockData';
 import { Users, Shield, UserCheck, UserX, Loader2 } from 'lucide-react';
 
 interface Stats {
@@ -12,35 +12,23 @@ interface Stats {
 
 export default function Dashboard() {
   const [stats, setStats] = useState<Stats | null>(null);
-  const [recentUsers, setRecentUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    async function fetchData() {
-      try {
-        const [usersRes, rolesRes] = await Promise.all([
-          usersApi.list(1, 100),
-          rolesApi.list(1, 100),
-        ]);
-
-        const activeUsers = usersRes.items.filter((u) => u.isActive).length;
-        
-        setStats({
-          totalUsers: usersRes.meta.total,
-          activeUsers,
-          inactiveUsers: usersRes.meta.total - activeUsers,
-          totalRoles: rolesRes.meta.total,
-        });
-
-        setRecentUsers(usersRes.items.slice(0, 5));
-      } catch (error) {
-        console.error('Failed to fetch dashboard data:', error);
-      } finally {
-        setIsLoading(false);
-      }
-    }
-
-    fetchData();
+    // Simulate loading
+    const timer = setTimeout(() => {
+      const activeUsers = mockUsers.filter((u) => u.isActive).length;
+      
+      setStats({
+        totalUsers: mockUsers.length,
+        activeUsers,
+        inactiveUsers: mockUsers.length - activeUsers,
+        totalRoles: mockRoles.length,
+      });
+      setIsLoading(false);
+    }, 500);
+    
+    return () => clearTimeout(timer);
   }, []);
 
   if (isLoading) {
@@ -122,11 +110,11 @@ export default function Dashboard() {
           <CardDescription>Latest registered users in the system</CardDescription>
         </CardHeader>
         <CardContent>
-          {recentUsers.length === 0 ? (
+          {mockUsers.length === 0 ? (
             <p className="py-8 text-center text-muted-foreground">No users found</p>
           ) : (
             <div className="space-y-4">
-              {recentUsers.map((user) => (
+              {mockUsers.slice(0, 5).map((user) => (
                 <div
                   key={user.id}
                   className="flex items-center justify-between rounded-lg border p-4"

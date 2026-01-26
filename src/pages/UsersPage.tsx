@@ -1,5 +1,5 @@
-import { useEffect, useState, useCallback } from 'react';
-import { usersApi, rolesApi, User, Role, PaginatedResponse } from '@/lib/api';
+import { useEffect, useState } from 'react';
+import { mockUsers, mockRoles, User, Role } from '@/lib/mockData';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -43,7 +43,7 @@ const SCOPE_TYPES = ['GLOBAL', 'CITY', 'FRANCHISE', 'STORE'] as const;
 
 export default function UsersPage() {
   const [users, setUsers] = useState<User[]>([]);
-  const [roles, setRoles] = useState<Role[]>([]);
+  const [roles] = useState<Role[]>(mockRoles);
   const [meta, setMeta] = useState({ total: 0, page: 1, limit: 10, totalPages: 1 });
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -71,115 +71,82 @@ export default function UsersPage() {
   const [selectedScopeId, setSelectedScopeId] = useState('');
   const [isAssigningScope, setIsAssigningScope] = useState(false);
 
-  const fetchUsers = useCallback(async (page = 1) => {
-    setIsLoading(true);
-    try {
-      const [usersRes, rolesRes] = await Promise.all([
-        usersApi.list(page, 10),
-        rolesApi.list(1, 100),
-      ]);
-      setUsers(usersRes.items);
-      setMeta(usersRes.meta);
-      setRoles(rolesRes.items);
-    } catch (error) {
-      toast({
-        title: 'Error',
-        description: 'Failed to load users',
-        variant: 'destructive',
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  }, [toast]);
-
   useEffect(() => {
-    fetchUsers();
-  }, [fetchUsers]);
+    // Simulate loading
+    const timer = setTimeout(() => {
+      setUsers(mockUsers);
+      setMeta({ total: mockUsers.length, page: 1, limit: 10, totalPages: 1 });
+      setIsLoading(false);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, []);
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsCreating(true);
-    try {
-      await usersApi.create({
-        email: createForm.email,
-        password: createForm.password,
-        fullName: createForm.fullName,
-        phone: createForm.phone || undefined,
-      });
-      toast({ title: 'User created successfully' });
-      setCreateOpen(false);
-      setCreateForm({ email: '', password: '', fullName: '', phone: '' });
-      fetchUsers(meta.page);
-    } catch (error) {
-      toast({
-        title: 'Failed to create user',
-        description: error instanceof Error ? error.message : 'Unknown error',
-        variant: 'destructive',
-      });
-    } finally {
-      setIsCreating(false);
-    }
+    
+    // Simulate delay
+    await new Promise((r) => setTimeout(r, 500));
+    
+    const newUser: User = {
+      id: crypto.randomUUID(),
+      email: createForm.email,
+      fullName: createForm.fullName,
+      phone: createForm.phone || null,
+      isActive: true,
+      createdAt: new Date().toISOString(),
+      role: null,
+      scopeType: null,
+    };
+    
+    setUsers((prev) => [newUser, ...prev]);
+    setMeta((prev) => ({ ...prev, total: prev.total + 1 }));
+    toast({ title: 'User created successfully' });
+    setCreateOpen(false);
+    setCreateForm({ email: '', password: '', fullName: '', phone: '' });
+    setIsCreating(false);
   };
 
   const handleStatusToggle = async (user: User) => {
-    try {
-      await usersApi.updateStatus(user.id, !user.isActive);
-      toast({
-        title: `User ${!user.isActive ? 'activated' : 'deactivated'}`,
-      });
-      fetchUsers(meta.page);
-    } catch (error) {
-      toast({
-        title: 'Failed to update status',
-        description: error instanceof Error ? error.message : 'Unknown error',
-        variant: 'destructive',
-      });
-    }
+    setUsers((prev) =>
+      prev.map((u) => (u.id === user.id ? { ...u, isActive: !u.isActive } : u))
+    );
+    toast({
+      title: `User ${!user.isActive ? 'activated' : 'deactivated'}`,
+    });
   };
 
   const handleAssignRole = async () => {
     if (!selectedUser || !selectedRole) return;
     setIsAssigningRole(true);
-    try {
-      await usersApi.assignRole(selectedUser.id, selectedRole);
-      toast({ title: 'Role assigned successfully' });
-      setRoleDialogOpen(false);
-      setSelectedRole('');
-      fetchUsers(meta.page);
-    } catch (error) {
-      toast({
-        title: 'Failed to assign role',
-        description: error instanceof Error ? error.message : 'Unknown error',
-        variant: 'destructive',
-      });
-    } finally {
-      setIsAssigningRole(false);
-    }
+    
+    await new Promise((r) => setTimeout(r, 300));
+    
+    setUsers((prev) =>
+      prev.map((u) => (u.id === selectedUser.id ? { ...u, role: selectedRole } : u))
+    );
+    toast({ title: 'Role assigned successfully' });
+    setRoleDialogOpen(false);
+    setSelectedRole('');
+    setIsAssigningRole(false);
   };
 
   const handleAssignScope = async () => {
     if (!selectedUser) return;
     setIsAssigningScope(true);
-    try {
-      await usersApi.assignScope(
-        selectedUser.id,
-        selectedScopeType,
-        selectedScopeType === 'GLOBAL' ? null : selectedScopeId || null
-      );
-      toast({ title: 'Scope assigned successfully' });
-      setScopeDialogOpen(false);
-      setSelectedScopeType('GLOBAL');
-      setSelectedScopeId('');
-      fetchUsers(meta.page);
-    } catch (error) {
-      toast({
-        title: 'Failed to assign scope',
-        description: error instanceof Error ? error.message : 'Unknown error',
-        variant: 'destructive',
-      });
-    } finally {
-      setIsAssigningScope(false);
-    }
+    
+    await new Promise((r) => setTimeout(r, 300));
+    
+    setUsers((prev) =>
+      prev.map((u) =>
+        u.id === selectedUser.id ? { ...u, scopeType: selectedScopeType } : u
+      )
+    );
+    toast({ title: 'Scope assigned successfully' });
+    setScopeDialogOpen(false);
+    setSelectedScopeType('GLOBAL');
+    setSelectedScopeId('');
+    setIsAssigningScope(false);
   };
 
   const filteredUsers = users.filter(
@@ -326,27 +293,14 @@ export default function UsersPage() {
               {/* Pagination */}
               <div className="mt-4 flex items-center justify-between">
                 <p className="text-sm text-muted-foreground">
-                  Showing {(meta.page - 1) * meta.limit + 1} to{' '}
-                  {Math.min(meta.page * meta.limit, meta.total)} of {meta.total} users
+                  Showing {filteredUsers.length} of {meta.total} users
                 </p>
                 <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={meta.page <= 1}
-                    onClick={() => fetchUsers(meta.page - 1)}
-                  >
+                  <Button variant="outline" size="sm" disabled>
                     <ChevronLeft className="h-4 w-4" />
                   </Button>
-                  <span className="text-sm">
-                    Page {meta.page} of {meta.totalPages}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={meta.page >= meta.totalPages}
-                    onClick={() => fetchUsers(meta.page + 1)}
-                  >
+                  <span className="text-sm">Page 1 of 1</span>
+                  <Button variant="outline" size="sm" disabled>
                     <ChevronRight className="h-4 w-4" />
                   </Button>
                 </div>
@@ -442,7 +396,7 @@ export default function UsersPage() {
                 </SelectTrigger>
                 <SelectContent>
                   {roles.map((role) => (
-                    <SelectItem key={role.id} value={role.code || role.name}>
+                    <SelectItem key={role.id} value={role.code}>
                       {role.name}
                     </SelectItem>
                   ))}
@@ -491,13 +445,10 @@ export default function UsersPage() {
               <div className="space-y-2">
                 <Label>Scope ID</Label>
                 <Input
-                  placeholder="Enter the scope ID (UUID)"
+                  placeholder="Enter scope ID (e.g., city or store UUID)"
                   value={selectedScopeId}
                   onChange={(e) => setSelectedScopeId(e.target.value)}
                 />
-                <p className="text-xs text-muted-foreground">
-                  Enter the ID of the {selectedScopeType.toLowerCase()} this user should have access to
-                </p>
               </div>
             )}
           </div>
