@@ -1,5 +1,5 @@
-import { useEffect, useState, useCallback } from 'react';
-import { rolesApi, Role } from '@/lib/api';
+import { useEffect, useState } from 'react';
+import { mockRoles, Role } from '@/lib/mockData';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -56,65 +56,48 @@ export default function RolesPage() {
   const [roleToDelete, setRoleToDelete] = useState<Role | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const fetchRoles = useCallback(async (page = 1) => {
-    setIsLoading(true);
-    try {
-      const res = await rolesApi.list(page, 10);
-      setRoles(res.items);
-      setMeta(res.meta);
-    } catch (error) {
-      toast({
-        title: 'Error',
-        description: 'Failed to load roles',
-        variant: 'destructive',
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  }, [toast]);
-
   useEffect(() => {
-    fetchRoles();
-  }, [fetchRoles]);
+    // Simulate loading
+    const timer = setTimeout(() => {
+      setRoles(mockRoles);
+      setMeta({ total: mockRoles.length, page: 1, limit: 10, totalPages: 1 });
+      setIsLoading(false);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, []);
 
   const handleCreateRole = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsCreating(true);
-    try {
-      await rolesApi.create(createForm.code.toUpperCase(), createForm.name);
-      toast({ title: 'Role created successfully' });
-      setCreateOpen(false);
-      setCreateForm({ code: '', name: '' });
-      fetchRoles(meta.page);
-    } catch (error) {
-      toast({
-        title: 'Failed to create role',
-        description: error instanceof Error ? error.message : 'Unknown error',
-        variant: 'destructive',
-      });
-    } finally {
-      setIsCreating(false);
-    }
+    
+    await new Promise((r) => setTimeout(r, 500));
+    
+    const newRole: Role = {
+      id: crypto.randomUUID(),
+      code: createForm.code.toUpperCase(),
+      name: createForm.name,
+    };
+    
+    setRoles((prev) => [...prev, newRole]);
+    setMeta((prev) => ({ ...prev, total: prev.total + 1 }));
+    toast({ title: 'Role created successfully' });
+    setCreateOpen(false);
+    setCreateForm({ code: '', name: '' });
+    setIsCreating(false);
   };
 
   const handleDeleteRole = async () => {
     if (!roleToDelete) return;
     setIsDeleting(true);
-    try {
-      await rolesApi.delete(roleToDelete.id);
-      toast({ title: 'Role deleted successfully' });
-      setDeleteDialogOpen(false);
-      setRoleToDelete(null);
-      fetchRoles(meta.page);
-    } catch (error) {
-      toast({
-        title: 'Failed to delete role',
-        description: error instanceof Error ? error.message : 'Unknown error',
-        variant: 'destructive',
-      });
-    } finally {
-      setIsDeleting(false);
-    }
+    
+    await new Promise((r) => setTimeout(r, 300));
+    
+    setRoles((prev) => prev.filter((r) => r.id !== roleToDelete.id));
+    setMeta((prev) => ({ ...prev, total: prev.total - 1 }));
+    toast({ title: 'Role deleted successfully' });
+    setDeleteDialogOpen(false);
+    setRoleToDelete(null);
+    setIsDeleting(false);
   };
 
   return (
@@ -166,11 +149,9 @@ export default function RolesPage() {
                               </div>
                               <div>
                                 <p className="font-medium">{role.name}</p>
-                                {role.code && (
-                                  <p className="text-sm text-muted-foreground">
-                                    Code: {role.code}
-                                  </p>
-                                )}
+                                <p className="text-sm text-muted-foreground">
+                                  Code: {role.code}
+                                </p>
                               </div>
                             </div>
                           </TableCell>
@@ -198,27 +179,14 @@ export default function RolesPage() {
               {/* Pagination */}
               <div className="mt-4 flex items-center justify-between">
                 <p className="text-sm text-muted-foreground">
-                  Showing {(meta.page - 1) * meta.limit + 1} to{' '}
-                  {Math.min(meta.page * meta.limit, meta.total)} of {meta.total} roles
+                  Showing {roles.length} of {meta.total} roles
                 </p>
                 <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={meta.page <= 1}
-                    onClick={() => fetchRoles(meta.page - 1)}
-                  >
+                  <Button variant="outline" size="sm" disabled>
                     <ChevronLeft className="h-4 w-4" />
                   </Button>
-                  <span className="text-sm">
-                    Page {meta.page} of {meta.totalPages}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={meta.page >= meta.totalPages}
-                    onClick={() => fetchRoles(meta.page + 1)}
-                  >
+                  <span className="text-sm">Page 1 of 1</span>
+                  <Button variant="outline" size="sm" disabled>
                     <ChevronRight className="h-4 w-4" />
                   </Button>
                 </div>

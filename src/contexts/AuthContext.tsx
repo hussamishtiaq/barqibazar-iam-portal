@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { api, authApi, UserDetails } from '@/lib/api';
+import React, { createContext, useContext, useState } from 'react';
+import { mockCurrentUser, UserDetails } from '@/lib/mockData';
 
 interface AuthContextType {
   user: UserDetails | null;
@@ -14,44 +14,27 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserDetails | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  const refreshUser = useCallback(async () => {
-    if (!api.isAuthenticated()) {
-      setUser(null);
-      setIsLoading(false);
-      return;
-    }
-
-    try {
-      const userData = await authApi.getMe();
-      setUser(userData);
-    } catch {
-      api.clearTokens();
-      setUser(null);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    refreshUser();
-  }, [refreshUser]);
+  const [isLoading] = useState(false);
 
   const login = async (email: string, password: string) => {
-    const response = await authApi.login({ email, password });
+    // Mock login - simulate delay
+    await new Promise((resolve) => setTimeout(resolve, 500));
     
-    if (response.data.role !== 'SUPER_ADMIN') {
-      throw new Error('Access denied. Super Admin role required.');
+    // Accept any credentials for demo
+    if (!email || !password) {
+      throw new Error('Email and password are required');
     }
     
-    api.setTokens(response.data.access, response.data.refresh);
-    await refreshUser();
+    // Set mock user
+    setUser(mockCurrentUser);
   };
 
   const logout = () => {
-    authApi.logout();
     setUser(null);
+  };
+
+  const refreshUser = async () => {
+    // No-op for mock
   };
 
   return (
