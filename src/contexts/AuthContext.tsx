@@ -1,17 +1,31 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import api from '@/services/api';
 
+type AuthUser = {
+  id: string;
+  email: string;
+  fullName: string;
+  phone: string | null;
+  role: string;
+  scopeType: string;
+  scopeId: string | null;
+};
+
 type AuthContextType = {
   isAuthenticated: boolean;
   accessToken: string | null;
+  user: AuthUser | null;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
 };
+
+
 
 const AuthContext = createContext<AuthContextType>({} as AuthContextType);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
   useEffect(() => {
     (window as any).__accessToken = accessToken;
   }, [accessToken]);
@@ -20,15 +34,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const login = async (email: string, password: string) => {
     const res = await api.post('/users/login', { email, password });
-
     const { access, refresh } = res.data.data;
+
+    // 🔥 set token immediately for axios
+    (window as any).__accessToken = access;
 
     setAccessToken(access);
     localStorage.setItem('refreshToken', refresh);
+
+    // now token is guaranteed to exist
+    const me = await api.get('/users/me');
+    setUser(me.data.data);
   };
+
 
   const logout = () => {
     setAccessToken(null);
+    setUser(null);
     localStorage.removeItem('refreshToken');
   };
 
@@ -39,17 +61,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     api
       .post('/users/refresh', { refresh: refreshToken })
-      .then((res) => {
-        setAccessToken(res.data.access);
-        localStorage.setItem('refreshToken', res.data.refresh);
+      .then(async (res) => {
+        const access = res.data.data.access;
+        const refresh = res.data.data.refresh;
+
+        (window as any).__accessToken = access;
+
+        setAccessToken(access);
+        localStorage.setItem('refreshToken', refresh);
+
+        const me = await api.get('/users/me');
+        setUser(me.data.data);
       })
+
       .catch(() => {
         logout();
       });
   }, []);
 
+
   return (
-    <AuthContext.Provider value={{ isAuthenticated, accessToken, login, logout }}>
+    <AuthContext.Provider value={{ isAuthenticated, accessToken, user, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { mockUsers, mockRoles } from '@/lib/mockData';
 import { Users, Shield, UserCheck, UserX, Loader2 } from 'lucide-react';
 import api from '@/services/api';
 
@@ -12,30 +11,34 @@ interface Stats {
 }
 
 export default function Dashboard() {
+  const [recentUsers, setRecentUsers] = useState<any[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   const loadStats = async () => {
-  try {
-    const [usersRes, rolesRes] = await Promise.all([
-      api.get('/users'),
-      api.get('/roles'),
-    ]);
+    try {
+      const [usersRes, rolesRes] = await Promise.all([
+        api.get('/users'),
+        api.get('/roles'),
+      ]);
 
-    const users = usersRes.data.data.items;
+      const users = usersRes.data.data.items;
 
-    setStats({
-      totalUsers: users.length,
-      activeUsers: users.filter(u => u.isActive).length,
-      inactiveUsers: users.filter(u => !u.isActive).length,
-      totalRoles: rolesRes.data.data.items.length,
-    });
-  } catch {
-    // silent fail — dashboard should never crash UX
-  } finally {
-    setIsLoading(false);
-  }
-};
+      setStats({
+        totalUsers: users.length,
+        activeUsers: users.filter((u) => u.isActive).length,
+        inactiveUsers: users.filter((u) => !u.isActive).length,
+        totalRoles: rolesRes.data.data.items.length,
+      });
+
+      setRecentUsers(users.slice(0, 5));
+
+    } catch {
+      // silent fail — dashboard should never crash UX
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   useEffect(() => {
     loadStats();
@@ -120,11 +123,11 @@ export default function Dashboard() {
           <CardDescription>Latest registered users in the system</CardDescription>
         </CardHeader>
         <CardContent>
-          {mockUsers.length === 0 ? (
+          {recentUsers.length === 0 ? (
             <p className="py-8 text-center text-muted-foreground">No users found</p>
           ) : (
             <div className="space-y-4">
-              {mockUsers.slice(0, 5).map((user) => (
+              {recentUsers.map((user) => (
                 <div
                   key={user.id}
                   className="flex items-center justify-between rounded-lg border p-4"
@@ -151,8 +154,8 @@ export default function Dashboard() {
                     )}
                     <span
                       className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${user.isActive
-                          ? 'bg-success/10 text-success'
-                          : 'bg-destructive/10 text-destructive'
+                        ? 'bg-success/10 text-success'
+                        : 'bg-destructive/10 text-destructive'
                         }`}
                     >
                       {user.isActive ? 'Active' : 'Inactive'}

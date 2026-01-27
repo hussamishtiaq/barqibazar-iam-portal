@@ -1,4 +1,4 @@
-import axios from 'axios';
+import axios from "axios";
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
@@ -42,13 +42,13 @@ api.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        const refreshToken = localStorage.getItem('refreshToken');
-        const res = await api.post('/auth/refresh', { refresh: refreshToken });
+        const refreshToken = localStorage.getItem("refreshToken");
+        const res = await api.post("/users/refresh", { refresh: refreshToken });
 
         const { access, refresh } = res.data;
 
         (window as any).__accessToken = access;
-        localStorage.setItem('refreshToken', refresh);
+        localStorage.setItem("refreshToken", refresh);
 
         processQueue(null, access);
 
@@ -56,8 +56,8 @@ api.interceptors.response.use(
         return api(originalRequest);
       } catch (err) {
         processQueue(err, null);
-        localStorage.removeItem('refreshToken');
-        window.location.href = '/login';
+        localStorage.removeItem("refreshToken");
+        window.location.href = "/login";
         return Promise.reject(err);
       } finally {
         isRefreshing = false;
@@ -65,7 +65,7 @@ api.interceptors.response.use(
     }
 
     return Promise.reject(error);
-  }
+  },
 );
 
 export default api;
