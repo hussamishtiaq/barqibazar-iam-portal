@@ -39,6 +39,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
+import api from '@/services/api';
 
 export default function RolesPage() {
   const [roles, setRoles] = useState<Role[]>([]);
@@ -55,43 +56,53 @@ export default function RolesPage() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [roleToDelete, setRoleToDelete] = useState<Role | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const fetchRoles = async () => {
+    try {
+      setIsLoading(true);
+      const res = await api.get('/roles');
+      setRoles(res.data.data.items);
+      setMeta(res.data.data.pagination);
+    } catch {
+      toast({
+        title: 'Failed to load roles',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   useEffect(() => {
-    // Simulate loading
-    const timer = setTimeout(() => {
-      setRoles(mockRoles);
-      setMeta({ total: mockRoles.length, page: 1, limit: 10, totalPages: 1 });
-      setIsLoading(false);
-    }, 500);
-    return () => clearTimeout(timer);
+    fetchRoles();
   }, []);
 
   const handleCreateRole = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsCreating(true);
-    
-    await new Promise((r) => setTimeout(r, 500));
-    
-    const newRole: Role = {
-      id: crypto.randomUUID(),
-      code: createForm.code.toUpperCase(),
-      name: createForm.name,
-    };
-    
-    setRoles((prev) => [...prev, newRole]);
-    setMeta((prev) => ({ ...prev, total: prev.total + 1 }));
-    toast({ title: 'Role created successfully' });
-    setCreateOpen(false);
-    setCreateForm({ code: '', name: '' });
-    setIsCreating(false);
+
+    try {
+      await api.post('/roles', createForm);
+      toast({ title: 'Role created successfully' });
+      setCreateOpen(false);
+      fetchRoles();
+    } catch (err: any) {
+      toast({
+        title: 'Failed to create role',
+        description: err.response?.data?.message,
+        variant: 'destructive',
+      });
+    } finally {
+      setIsCreating(false);
+    }
   };
+
 
   const handleDeleteRole = async () => {
     if (!roleToDelete) return;
     setIsDeleting(true);
-    
+
     await new Promise((r) => setTimeout(r, 300));
-    
+
     setRoles((prev) => prev.filter((r) => r.id !== roleToDelete.id));
     setMeta((prev) => ({ ...prev, total: prev.total - 1 }));
     toast({ title: 'Role deleted successfully' });

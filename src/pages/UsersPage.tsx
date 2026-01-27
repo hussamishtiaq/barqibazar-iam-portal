@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { mockUsers, mockRoles, User, Role } from '@/lib/mockData';
+import { User, Role } from '@/types/index';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -38,12 +38,20 @@ import {
   ChevronRight,
   Target,
 } from 'lucide-react';
+import api from '@/services/api';
 
 const SCOPE_TYPES = ['GLOBAL', 'CITY', 'FRANCHISE', 'STORE'] as const;
 
 export default function UsersPage() {
+  const [isStaff, setIsStaff] = useState(false);
+  const [staffForm, setStaffForm] = useState({
+    roleCode: '',
+    scopeType: 'GLOBAL',
+    scopeId: '',
+  });
+
   const [users, setUsers] = useState<User[]>([]);
-  const [roles] = useState<Role[]>(mockRoles);
+  const [roles, setRoles] = useState<Role[]>([]);
   const [meta, setMeta] = useState({ total: 0, page: 1, limit: 10, totalPages: 1 });
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -71,82 +79,176 @@ export default function UsersPage() {
   const [selectedScopeId, setSelectedScopeId] = useState('');
   const [isAssigningScope, setIsAssigningScope] = useState(false);
 
-  useEffect(() => {
-    // Simulate loading
-    const timer = setTimeout(() => {
-      setUsers(mockUsers);
-      setMeta({ total: mockUsers.length, page: 1, limit: 10, totalPages: 1 });
+  const fetchUsers = async () => {
+    try {
+      setIsLoading(true);
+      const res = await api.get('/users');
+      setUsers(res.data.data.items);
+      setMeta(res.data.data.pagination);
+    } catch (err) {
+      toast({
+        title: 'Failed to load users',
+        variant: 'destructive',
+      });
+    } finally {
       setIsLoading(false);
-    }, 500);
-    return () => clearTimeout(timer);
+    }
+  };
+
+  const fetchRoles = async () => {
+    try {
+      const res = await api.get('/roles');
+      setRoles(res.data.data.items);
+    } catch {
+      toast({
+        title: 'Failed to load roles',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  useEffect(() => {
+    fetchUsers();
+    fetchRoles();
   }, []);
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsCreating(true);
-    
-    // Simulate delay
-    await new Promise((r) => setTimeout(r, 500));
-    
-    const newUser: User = {
-      id: crypto.randomUUID(),
-      email: createForm.email,
-      fullName: createForm.fullName,
-      phone: createForm.phone || null,
-      isActive: true,
-      createdAt: new Date().toISOString(),
-      role: null,
-      scopeType: null,
-    };
-    
-    setUsers((prev) => [newUser, ...prev]);
-    setMeta((prev) => ({ ...prev, total: prev.total + 1 }));
-    toast({ title: 'User created successfully' });
-    setCreateOpen(false);
-    setCreateForm({ email: '', password: '', fullName: '', phone: '' });
-    setIsCreating(false);
+
+    try {
+      await api.post('/users', createForm);
+      toast({ title: 'User created successfully' });
+      setCreateOpen(false);
+      fetchUsers();
+    } catch (err: any) {
+      toast({
+        title: 'Failed to create user',
+        description: err.response?.data?.message || 'Something went wrong',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsCreating(false);
+    }
   };
+
+  const handleCreateStaffUser = async (payload: {
+    email: string;
+    phone?: string;
+    fullName: string;
+    password: string;
+    roleCode: string;
+    scopeType: string;
+    scopeId?: string;
+  }) => {
+    try {
+      await api.post('/users/staff', {
+        ...payload,
+        scopeId: payload.scopeType === 'GLOBAL' ? undefined : payload.scopeId,
+      });
+
+      toast({ title: 'Staff user created successfully' });
+      fetchUsers();
+    } catch (err: any) {
+      toast({
+        title: 'Failed to create staff user',
+        description: err.response?.data?.message || 'Something went wrong',
+        variant: 'destructive',
+      });
+    }
+  };
+
 
   const handleStatusToggle = async (user: User) => {
-    setUsers((prev) =>
-      prev.map((u) => (u.id === user.id ? { ...u, isActive: !u.isActive } : u))
-    );
-    toast({
-      title: `User ${!user.isActive ? 'activated' : 'deactivated'}`,
-    });
+    try {
+      await api.patch(`/users/${user.id}/status`, {
+        isActive: !user.isActive,
+      });
+
+      toast({
+        title: `User ${user.isActive ? 'deactivated' : 'activated'}`,
+      });
+
+      fetchUsers();
+    } catch {
+      toast({
+        title: 'Failed to update status',
+        variant: 'destructive',
+      });
+    }
   };
 
+
   const handleAssignRole = async () => {
-    if (!selectedUser || !selectedRole) return;
+    if (!selectedUser) return;
     setIsAssigningRole(true);
-    
-    await new Promise((r) => setTimeout(r, 300));
-    
-    setUsers((prev) =>
-      prev.map((u) => (u.id === selectedUser.id ? { ...u, role: selectedRole } : u))
-    );
-    toast({ title: 'Role assigned successfully' });
-    setRoleDialogOpen(false);
-    setSelectedRole('');
-    setIsAssigningRole(false);
+
+    try {
+      await api.post(`/users/${selectedUser.id}/roles`, {
+        roleCode: selectedRole,
+      });
+
+      toast({ title: 'Role assigned successfully' });
+      setRoleDialogOpen(false);
+      fetchUsers();
+    } catch {
+      toast({
+        title: 'Failed to assign role',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsAssigningRole(false);
+    }
   };
+
 
   const handleAssignScope = async () => {
     if (!selectedUser) return;
     setIsAssigningScope(true);
-    
-    await new Promise((r) => setTimeout(r, 300));
-    
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.id === selectedUser.id ? { ...u, scopeType: selectedScopeType } : u
-      )
-    );
-    toast({ title: 'Scope assigned successfully' });
-    setScopeDialogOpen(false);
-    setSelectedScopeType('GLOBAL');
-    setSelectedScopeId('');
-    setIsAssigningScope(false);
+
+    try {
+      await api.post(`/users/${selectedUser.id}/scope`, {
+        scopeType: selectedScopeType,
+        scopeId: selectedScopeType === 'GLOBAL' ? null : selectedScopeId,
+      });
+
+      toast({ title: 'Scope assigned successfully' });
+      setScopeDialogOpen(false);
+      fetchUsers();
+    } catch {
+      toast({
+        title: 'Failed to assign scope',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsAssigningScope(false);
+    }
+  };
+
+  const getUserScope = async (userId: string) => {
+    try {
+      const res = await api.get(`/users/${userId}/scope`);
+      return res.data.data; // use internally only
+    } catch {
+      toast({
+        title: 'Failed to fetch user scope',
+        variant: 'destructive',
+      });
+      return null;
+    }
+  };
+
+  const handleRemoveScope = async (userId: string) => {
+    try {
+      await api.delete(`/users/${userId}/scope`);
+      toast({ title: 'Scope unassigned successfully' });
+      fetchUsers();
+    } catch {
+      toast({
+        title: 'Failed to remove scope',
+        variant: 'destructive',
+      });
+    }
   };
 
   const filteredUsers = users.filter(
@@ -262,10 +364,17 @@ export default function UsersPage() {
                               <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={() => {
+                                onClick={async () => {
                                   setSelectedUser(user);
-                                  setRoleDialogOpen(true);
+                                  setScopeDialogOpen(true);
+
+                                  const scope = await getUserScope(user.id);
+                                  if (scope) {
+                                    setSelectedScopeType(scope.scopeType);
+                                    setSelectedScopeId(scope.scopeId || '');
+                                  }
                                 }}
+
                               >
                                 <UserCog className="mr-1 h-3.5 w-3.5" />
                                 Role
@@ -273,10 +382,17 @@ export default function UsersPage() {
                               <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={() => {
+                                onClick={async () => {
                                   setSelectedUser(user);
                                   setScopeDialogOpen(true);
+
+                                  const scope = await getUserScope(user.id);
+                                  if (scope) {
+                                    setSelectedScopeType(scope.scopeType);
+                                    setSelectedScopeId(scope.scopeId || '');
+                                  }
                                 }}
+
                               >
                                 <Target className="mr-1 h-3.5 w-3.5" />
                                 Scope
@@ -319,7 +435,24 @@ export default function UsersPage() {
               Add a new user to the system. They will receive staff access.
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleCreateUser} className="space-y-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+
+              if (isStaff) {
+                handleCreateStaffUser({
+                  ...createForm,
+                  ...staffForm,
+                });
+              } else {
+                handleCreateUser(e);
+              }
+
+              setCreateOpen(false);
+              setIsStaff(false);
+            }}
+          >
+
             <div className="space-y-2">
               <Label htmlFor="fullName">Full Name</Label>
               <Input
@@ -365,6 +498,63 @@ export default function UsersPage() {
                 required
               />
             </div>
+            <div className="flex items-center gap-2">
+              <Switch checked={isStaff} onCheckedChange={setIsStaff} />
+              <Label>Create as Staff User</Label>
+            </div>
+
+            {isStaff && (
+              <>
+                <div className="space-y-2">
+                  <Label>Role</Label>
+                  <Select
+                    value={staffForm.roleCode}
+                    onValueChange={(v) => setStaffForm({ ...staffForm, roleCode: v })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select role" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {roles.map((role) => (
+                        <SelectItem key={role.id} value={role.code}>
+                          {role.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Scope Type</Label>
+                  <Select
+                    value={staffForm.scopeType}
+                    onValueChange={(v) => setStaffForm({ ...staffForm, scopeType: v })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {SCOPE_TYPES.map((t) => (
+                        <SelectItem key={t} value={t}>{t}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {staffForm.scopeType !== 'GLOBAL' && (
+                  <div className="space-y-2">
+                    <Label>Scope ID</Label>
+                    <Input
+                      value={staffForm.scopeId}
+                      onChange={(e) =>
+                        setStaffForm({ ...staffForm, scopeId: e.target.value })
+                      }
+                    />
+                  </div>
+                )}
+              </>
+            )}
+
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
                 Cancel
@@ -453,6 +643,18 @@ export default function UsersPage() {
             )}
           </div>
           <DialogFooter>
+            {selectedUser?.scopeType && (
+              <Button
+                variant="destructive"
+                onClick={() => {
+                  handleRemoveScope(selectedUser.id);
+                  setScopeDialogOpen(false);
+                }}
+              >
+                Remove Scope
+              </Button>
+            )}
+
             <Button variant="outline" onClick={() => setScopeDialogOpen(false)}>
               Cancel
             </Button>

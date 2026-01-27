@@ -1,62 +1,58 @@
-import React, { createContext, useContext, useState } from 'react';
-import { mockCurrentUser, UserDetails } from '@/lib/mockData';
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import api from '@/services/api';
 
-interface AuthContextType {
-  user: UserDetails | null;
+type AuthContextType = {
   isAuthenticated: boolean;
-  isLoading: boolean;
+  accessToken: string | null;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
-  refreshUser: () => Promise<void>;
-}
+};
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const AuthContext = createContext<AuthContextType>({} as AuthContextType);
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<UserDetails | null>(null);
-  const [isLoading] = useState(false);
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [accessToken, setAccessToken] = useState<string | null>(null);
+  useEffect(() => {
+    (window as any).__accessToken = accessToken;
+  }, [accessToken]);
+
+  const isAuthenticated = !!accessToken;
 
   const login = async (email: string, password: string) => {
-    // Mock login - simulate delay
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    
-    // Accept any credentials for demo
-    if (!email || !password) {
-      throw new Error('Email and password are required');
-    }
-    
-    // Set mock user
-    setUser(mockCurrentUser);
+    const res = await api.post('/users/login', { email, password });
+
+    const { access, refresh } = res.data.data;
+
+    setAccessToken(access);
+    localStorage.setItem('refreshToken', refresh);
   };
 
   const logout = () => {
-    setUser(null);
+    setAccessToken(null);
+    localStorage.removeItem('refreshToken');
   };
 
-  const refreshUser = async () => {
-    // No-op for mock
-  };
+  // Try refresh on app load
+  useEffect(() => {
+    const refreshToken = localStorage.getItem('refreshToken');
+    if (!refreshToken) return;
+
+    api
+      .post('/users/refresh', { refresh: refreshToken })
+      .then((res) => {
+        setAccessToken(res.data.access);
+        localStorage.setItem('refreshToken', res.data.refresh);
+      })
+      .catch(() => {
+        logout();
+      });
+  }, []);
 
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        isAuthenticated: !!user,
-        isLoading,
-        login,
-        logout,
-        refreshUser,
-      }}
-    >
+    <AuthContext.Provider value={{ isAuthenticated, accessToken, login, logout }}>
       {children}
     </AuthContext.Provider>
   );
-}
+};
 
-export function useAuth() {
-  const context = useContext(AuthContext);
-  if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
-}
+export const useAuth = () => useContext(AuthContext);

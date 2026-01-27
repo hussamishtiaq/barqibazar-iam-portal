@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { mockUsers, mockRoles } from '@/lib/mockData';
 import { Users, Shield, UserCheck, UserX, Loader2 } from 'lucide-react';
+import api from '@/services/api';
 
 interface Stats {
   totalUsers: number;
@@ -14,21 +15,30 @@ export default function Dashboard() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  const loadStats = async () => {
+  try {
+    const [usersRes, rolesRes] = await Promise.all([
+      api.get('/users'),
+      api.get('/roles'),
+    ]);
+
+    const users = usersRes.data.data.items;
+
+    setStats({
+      totalUsers: users.length,
+      activeUsers: users.filter(u => u.isActive).length,
+      inactiveUsers: users.filter(u => !u.isActive).length,
+      totalRoles: rolesRes.data.data.items.length,
+    });
+  } catch {
+    // silent fail — dashboard should never crash UX
+  } finally {
+    setIsLoading(false);
+  }
+};
+
   useEffect(() => {
-    // Simulate loading
-    const timer = setTimeout(() => {
-      const activeUsers = mockUsers.filter((u) => u.isActive).length;
-      
-      setStats({
-        totalUsers: mockUsers.length,
-        activeUsers,
-        inactiveUsers: mockUsers.length - activeUsers,
-        totalRoles: mockRoles.length,
-      });
-      setIsLoading(false);
-    }, 500);
-    
-    return () => clearTimeout(timer);
+    loadStats();
   }, []);
 
   if (isLoading) {
@@ -140,11 +150,10 @@ export default function Dashboard() {
                       </span>
                     )}
                     <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        user.isActive
+                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${user.isActive
                           ? 'bg-success/10 text-success'
                           : 'bg-destructive/10 text-destructive'
-                      }`}
+                        }`}
                     >
                       {user.isActive ? 'Active' : 'Inactive'}
                     </span>
