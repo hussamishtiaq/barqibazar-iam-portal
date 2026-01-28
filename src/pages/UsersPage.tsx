@@ -559,7 +559,7 @@ export default function UsersPage() {
                   <Select
                     value={staffForm.roleCode}
                     onValueChange={(v) =>
-                      setStaffForm({ ...staffForm, roleCode: v.toUpperCase() })
+                      setStaffForm({ ...staffForm, roleCode: v })
                     }
                   >
                     <SelectTrigger>
@@ -567,14 +567,9 @@ export default function UsersPage() {
                     </SelectTrigger>
                     <SelectContent>
                       {roles.map((role) => (
-                        <SelectItem
-                          key={role.id}
-                          value={role.name.toUpperCase()}
-                        >
+                        <SelectItem key={role.id} value={role.code}>
                           {role.name}
                         </SelectItem>
-
-
                       ))}
                     </SelectContent>
                   </Select>
@@ -648,20 +643,16 @@ export default function UsersPage() {
               <Label>Role</Label>
               <Select
                 value={selectedRole}
-                onValueChange={(v) => setSelectedRole(v.toUpperCase())}
+                onValueChange={(v) => setSelectedRole(v)}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Select a role" />
                 </SelectTrigger>
                 <SelectContent>
                   {roles.map((role) => (
-                    <SelectItem
-                      key={role.id}
-                      value={role.name.toUpperCase()}
-                    >
+                    <SelectItem key={role.id} value={role.code}>
                       {role.name}
                     </SelectItem>
-
                   ))}
                 </SelectContent>
               </Select>
