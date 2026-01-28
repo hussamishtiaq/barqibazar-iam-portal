@@ -1,5 +1,12 @@
+
 import { useEffect, useState } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { Users, Shield, UserCheck, UserX, Loader2 } from 'lucide-react';
 import api from '@/services/api';
 
@@ -22,18 +29,19 @@ export default function Dashboard() {
         api.get('/roles'),
       ]);
 
+      // Standardized response: { status: 'success', data: { items: [...], pagination: {...} } }
       const users = usersRes.data.data.items;
 
       setStats({
         totalUsers: users.length,
-        activeUsers: users.filter((u) => u.isActive).length,
-        inactiveUsers: users.filter((u) => !u.isActive).length,
+        activeUsers: users.filter((u: any) => u.isActive).length,
+        inactiveUsers: users.filter((u: any) => !u.isActive).length,
         totalRoles: rolesRes.data.data.items.length,
       });
 
       setRecentUsers(users.slice(0, 5));
-
-    } catch {
+    } catch (err) {
+      console.error('Failed to load dashboard stats:', err);
       // silent fail — dashboard should never crash UX
     } finally {
       setIsLoading(false);
@@ -91,9 +99,7 @@ export default function Dashboard() {
     <div className="space-y-6 animate-fade-in">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
-        <p className="text-muted-foreground">
-          Overview of your identity service
-        </p>
+        <p className="text-muted-foreground">Overview of your identity service</p>
       </div>
 
       {/* Stats Grid */}
@@ -135,11 +141,11 @@ export default function Dashboard() {
                   <div className="flex items-center gap-4">
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
                       {user.fullName
-                        .split(' ')
-                        .map((n) => n[0])
+                        ?.split(' ')
+                        .map((n: string) => n[0])
                         .join('')
                         .toUpperCase()
-                        .slice(0, 2)}
+                        .slice(0, 2) || 'U'}
                     </div>
                     <div>
                       <p className="font-medium">{user.fullName}</p>
@@ -154,8 +160,8 @@ export default function Dashboard() {
                     )}
                     <span
                       className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${user.isActive
-                        ? 'bg-success/10 text-success'
-                        : 'bg-destructive/10 text-destructive'
+                          ? 'bg-success/10 text-success'
+                          : 'bg-destructive/10 text-destructive'
                         }`}
                     >
                       {user.isActive ? 'Active' : 'Inactive'}

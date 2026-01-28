@@ -1,5 +1,6 @@
+
 import { useEffect, useState } from 'react';
-import { mockRoles, Role } from '@/lib/mockData';
+import { Role } from '@/types/index';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -40,6 +41,13 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import api from '@/services/api';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 export default function RolesPage() {
   const [roles, setRoles] = useState<Role[]>([]);
@@ -56,13 +64,23 @@ export default function RolesPage() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [roleToDelete, setRoleToDelete] = useState<Role | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  const PAGE_SIZES = [10, 20, 30, 40, 50, 100];
+
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+
+
   const fetchRoles = async () => {
     try {
       setIsLoading(true);
-      const res = await api.get('/roles');
+      const res = await api.get('/roles', {
+        params: { page, limit },
+      });
+
       setRoles(res.data.data.items);
       setMeta(res.data.data.pagination);
-    } catch {
+    } catch (err) {
       toast({
         title: 'Failed to load roles',
         variant: 'destructive',
@@ -73,8 +91,12 @@ export default function RolesPage() {
   };
 
   useEffect(() => {
+    setPage(1);
+  }, [limit]);
+
+  useEffect(() => {
     fetchRoles();
-  }, []);
+  }, [page, limit]);
 
   const handleCreateRole = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,11 +106,12 @@ export default function RolesPage() {
       await api.post('/roles', createForm);
       toast({ title: 'Role created successfully' });
       setCreateOpen(false);
+      setCreateForm({ code: '', name: '' });
       fetchRoles();
     } catch (err: any) {
       toast({
         title: 'Failed to create role',
-        description: err.response?.data?.message,
+        description: err.response?.data?.message || 'Something went wrong',
         variant: 'destructive',
       });
     } finally {
@@ -96,19 +119,25 @@ export default function RolesPage() {
     }
   };
 
-
   const handleDeleteRole = async () => {
     if (!roleToDelete) return;
     setIsDeleting(true);
 
-    await new Promise((r) => setTimeout(r, 300));
-
-    setRoles((prev) => prev.filter((r) => r.id !== roleToDelete.id));
-    setMeta((prev) => ({ ...prev, total: prev.total - 1 }));
-    toast({ title: 'Role deleted successfully' });
-    setDeleteDialogOpen(false);
-    setRoleToDelete(null);
-    setIsDeleting(false);
+    try {
+      await api.delete(`/roles/${roleToDelete.id}`);
+      toast({ title: 'Role deleted successfully' });
+      setDeleteDialogOpen(false);
+      setRoleToDelete(null);
+      fetchRoles();
+    } catch (err: any) {
+      toast({
+        title: 'Failed to delete role',
+        description: err.response?.data?.message || 'Something went wrong',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   return (
@@ -118,7 +147,12 @@ export default function RolesPage() {
           <h1 className="text-2xl font-bold tracking-tight">Roles</h1>
           <p className="text-muted-foreground">Manage system roles and permissions</p>
         </div>
-        <Button onClick={() => setCreateOpen(true)}>
+        <Button
+          onClick={() => {
+            setCreateForm({ code: '', name: '' });
+            setCreateOpen(true);
+          }}
+        >
           <Plus className="mr-2 h-4 w-4" />
           Create Role
         </Button>
@@ -188,18 +222,56 @@ export default function RolesPage() {
               </div>
 
               {/* Pagination */}
-              <div className="mt-4 flex items-center justify-between">
+              <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm text-muted-foreground">
                   Showing {roles.length} of {meta.total} roles
                 </p>
-                <div className="flex items-center gap-2">
-                  <Button variant="outline" size="sm" disabled>
-                    <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                  <span className="text-sm">Page 1 of 1</span>
-                  <Button variant="outline" size="sm" disabled>
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
+
+                <div className="flex items-center gap-3">
+                  {/* LIMIT */}
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-muted-foreground">Rows:</span>
+                    <Select
+                      value={String(limit)}
+                      onValueChange={(v) => setLimit(Number(v))}
+                    >
+                      <SelectTrigger className="h-8 w-[90px]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PAGE_SIZES.map((size) => (
+                          <SelectItem key={size} value={String(size)}>
+                            {size}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {/* PAGE CONTROLS */}
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={meta.page <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </Button>
+
+                    <span className="text-sm">
+                      Page {meta.page} of {meta.totalPages}
+                    </span>
+
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={meta.page >= meta.totalPages}
+                      onClick={() => setPage((p) => p + 1)}
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </div>
               </div>
             </>
@@ -224,7 +296,10 @@ export default function RolesPage() {
                 placeholder="e.g., MANAGER"
                 value={createForm.code}
                 onChange={(e) =>
-                  setCreateForm({ ...createForm, code: e.target.value.toUpperCase().replace(/\s/g, '_') })
+                  setCreateForm({
+                    ...createForm,
+                    code: e.target.value.toUpperCase().replace(/\s/g, '_'),
+                  })
                 }
                 required
               />
@@ -245,7 +320,11 @@ export default function RolesPage() {
               />
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setCreateOpen(false)}
+              >
                 Cancel
               </Button>
               <Button type="submit" disabled={isCreating}>
@@ -263,8 +342,8 @@ export default function RolesPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Role</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete the role "{roleToDelete?.name}"? This action
-              cannot be undone and may affect users assigned to this role.
+              Are you sure you want to delete the role "{roleToDelete?.name}"? This
+              action cannot be undone and may affect users assigned to this role.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
