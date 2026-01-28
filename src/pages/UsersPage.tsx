@@ -73,6 +73,8 @@ export default function UsersPage() {
   const [selectedRole, setSelectedRole] = useState('');
   const [isAssigningRole, setIsAssigningRole] = useState(false);
 
+  const [viewUserOpen, setViewUserOpen] = useState(false);
+
   // Assign scope dialog
   const [scopeDialogOpen, setScopeDialogOpen] = useState(false);
   const [selectedScopeType, setSelectedScopeType] = useState<string>('GLOBAL');
@@ -144,7 +146,10 @@ export default function UsersPage() {
     try {
       await api.post('/users/staff', {
         ...payload,
-        scopeId: payload.scopeType === 'GLOBAL' ? undefined : payload.scopeId,
+        scopeId:
+          payload.scopeType === 'GLOBAL'
+            ? null
+            : payload.scopeId,
       });
 
       toast({ title: 'Staff user created successfully' });
@@ -184,7 +189,7 @@ export default function UsersPage() {
     setIsAssigningRole(true);
 
     try {
-      await api.post(`/users/${selectedUser.id}/roles`, {
+      await api.post(`/users/${selectedUser.id}/role`, {
         roleCode: selectedRole,
       });
 
@@ -228,15 +233,20 @@ export default function UsersPage() {
   const getUserScope = async (userId: string) => {
     try {
       const res = await api.get(`/users/${userId}/scope`);
-      return res.data.data; // use internally only
-    } catch {
+      return res.data.data;
+    } catch (err: any) {
+      if (err.response?.status === 404) {
+        return null; // no scope assigned → normal case
+      }
+
       toast({
-        title: 'Failed to fetch user scope',
+        title: 'Error fetching scope',
         variant: 'destructive',
       });
       return null;
     }
   };
+
 
   const handleRemoveScope = async (userId: string) => {
     try {
@@ -361,24 +371,34 @@ export default function UsersPage() {
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex justify-end gap-2">
+                              {/* VIEW USER */}
                               <Button
                                 variant="outline"
                                 size="sm"
                                 onClick={async () => {
-                                  setSelectedUser(user);
-                                  setScopeDialogOpen(true);
-
-                                  const scope = await getUserScope(user.id);
-                                  if (scope) {
-                                    setSelectedScopeType(scope.scopeType);
-                                    setSelectedScopeId(scope.scopeId || '');
-                                  }
+                                  const res = await api.get(`/users/${user.id}`);
+                                  setSelectedUser(res.data.data);
+                                  setViewUserOpen(true);
                                 }}
+                              >
+                                View
+                              </Button>
 
+                              {/* ROLE */}
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  setSelectedUser(user);
+                                  setSelectedRole(''); // reset
+                                  setRoleDialogOpen(true);
+                                }}
                               >
                                 <UserCog className="mr-1 h-3.5 w-3.5" />
                                 Role
                               </Button>
+
+                              {/* SCOPE */}
                               <Button
                                 variant="outline"
                                 size="sm"
@@ -389,16 +409,19 @@ export default function UsersPage() {
                                   const scope = await getUserScope(user.id);
                                   if (scope) {
                                     setSelectedScopeType(scope.scopeType);
-                                    setSelectedScopeId(scope.scopeId || '');
+                                    setSelectedScopeId(scope.scopeId ?? '');
+                                  } else {
+                                    setSelectedScopeType('GLOBAL');
+                                    setSelectedScopeId('');
                                   }
                                 }}
-
                               >
                                 <Target className="mr-1 h-3.5 w-3.5" />
                                 Scope
                               </Button>
                             </div>
                           </TableCell>
+
                         </TableRow>
                       ))
                     )}
@@ -438,6 +461,32 @@ export default function UsersPage() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              if (!staffForm.roleCode) {
+                toast({
+                  title: 'Role is required for staff user',
+                  variant: 'destructive',
+                });
+                return;
+              }
+
+              if (!staffForm.scopeType) {
+                toast({
+                  title: 'Scope type is required',
+                  variant: 'destructive',
+                });
+                return;
+              }
+
+              if (
+                staffForm.scopeType !== 'GLOBAL' &&
+                !staffForm.scopeId
+              ) {
+                toast({
+                  title: 'Scope ID is required for non-global scope',
+                  variant: 'destructive',
+                });
+                return;
+              }
 
               if (isStaff) {
                 handleCreateStaffUser({
@@ -509,19 +558,27 @@ export default function UsersPage() {
                   <Label>Role</Label>
                   <Select
                     value={staffForm.roleCode}
-                    onValueChange={(v) => setStaffForm({ ...staffForm, roleCode: v })}
+                    onValueChange={(v) =>
+                      setStaffForm({ ...staffForm, roleCode: v.toUpperCase() })
+                    }
                   >
                     <SelectTrigger>
                       <SelectValue placeholder="Select role" />
                     </SelectTrigger>
                     <SelectContent>
                       {roles.map((role) => (
-                        <SelectItem key={role.id} value={role.code}>
+                        <SelectItem
+                          key={role.id}
+                          value={role.name.toUpperCase()}
+                        >
                           {role.name}
                         </SelectItem>
+
+
                       ))}
                     </SelectContent>
                   </Select>
+
                 </div>
 
                 <div className="space-y-2">
@@ -569,7 +626,16 @@ export default function UsersPage() {
       </Dialog>
 
       {/* Assign Role Dialog */}
-      <Dialog open={roleDialogOpen} onOpenChange={setRoleDialogOpen}>
+      <Dialog
+        open={roleDialogOpen}
+        onOpenChange={(open) => {
+          setRoleDialogOpen(open);
+          if (!open) {
+            setSelectedRole('');
+            setSelectedUser(null);
+          }
+        }}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Assign Role</DialogTitle>
@@ -580,15 +646,22 @@ export default function UsersPage() {
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>Role</Label>
-              <Select value={selectedRole} onValueChange={setSelectedRole}>
+              <Select
+                value={selectedRole}
+                onValueChange={(v) => setSelectedRole(v.toUpperCase())}
+              >
                 <SelectTrigger>
                   <SelectValue placeholder="Select a role" />
                 </SelectTrigger>
                 <SelectContent>
                   {roles.map((role) => (
-                    <SelectItem key={role.id} value={role.code}>
+                    <SelectItem
+                      key={role.id}
+                      value={role.name.toUpperCase()}
+                    >
                       {role.name}
                     </SelectItem>
+
                   ))}
                 </SelectContent>
               </Select>
@@ -639,8 +712,16 @@ export default function UsersPage() {
                   value={selectedScopeId}
                   onChange={(e) => setSelectedScopeId(e.target.value)}
                 />
+
               </div>
             )}
+
+            {selectedUser?.scopeType && (
+              <div className="text-sm text-muted-foreground">
+                Current scope: {selectedUser.scopeType}
+              </div>
+            )}
+
           </div>
           <DialogFooter>
             {selectedUser?.scopeType && (
@@ -665,6 +746,24 @@ export default function UsersPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {/*  */}
+      <Dialog open={viewUserOpen} onOpenChange={setViewUserOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>User Details</DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-2 text-sm">
+            <p><b>Name:</b> {selectedUser?.fullName}</p>
+            <p><b>Email:</b> {selectedUser?.email}</p>
+            <p><b>Phone:</b> {selectedUser?.phone ?? '—'}</p>
+            <p><b>Role:</b> {selectedUser?.role ?? 'Not assigned'}</p>
+            <p><b>Scope:</b> {selectedUser?.scopeType ?? 'Not assigned'}</p>
+            <p><b>Status:</b> {selectedUser?.isActive ? 'Active' : 'Inactive'}</p>
+          </div>
+        </DialogContent>
+      </Dialog>
+
     </div>
   );
 }
