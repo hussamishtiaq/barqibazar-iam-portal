@@ -1,3 +1,6 @@
+// ============================================
+// RolesPage.tsx - WITH PROPER ERROR MESSAGES
+// ============================================
 
 import { useEffect, useState } from 'react';
 import { Role } from '@/types/index';
@@ -48,6 +51,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { getErrorMessage } from '@/lib/errorHandler';
 
 export default function RolesPage() {
   const [roles, setRoles] = useState<Role[]>([]);
@@ -70,7 +74,6 @@ export default function RolesPage() {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
 
-
   const fetchRoles = async () => {
     try {
       setIsLoading(true);
@@ -83,6 +86,7 @@ export default function RolesPage() {
     } catch (err) {
       toast({
         title: 'Failed to load roles',
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     } finally {
@@ -104,14 +108,17 @@ export default function RolesPage() {
 
     try {
       await api.post('/roles', createForm);
-      toast({ title: 'Role created successfully' });
+      toast({ 
+        title: 'Success',
+        description: 'Role created successfully',
+      });
       setCreateOpen(false);
       setCreateForm({ code: '', name: '' });
       fetchRoles();
-    } catch (err: any) {
+    } catch (err) {
       toast({
         title: 'Failed to create role',
-        description: err.response?.data?.message || 'Something went wrong',
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     } finally {
@@ -125,14 +132,17 @@ export default function RolesPage() {
 
     try {
       await api.delete(`/roles/${roleToDelete.id}`);
-      toast({ title: 'Role deleted successfully' });
+      toast({ 
+        title: 'Success',
+        description: 'Role deleted successfully',
+      });
       setDeleteDialogOpen(false);
       setRoleToDelete(null);
       fetchRoles();
-    } catch (err: any) {
+    } catch (err) {
       toast({
         title: 'Failed to delete role',
-        description: err.response?.data?.message || 'Something went wrong',
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     } finally {
@@ -221,14 +231,12 @@ export default function RolesPage() {
                 </Table>
               </div>
 
-              {/* Pagination */}
               <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm text-muted-foreground">
                   Showing {roles.length} of {meta.total} roles
                 </p>
 
                 <div className="flex items-center gap-3">
-                  {/* LIMIT */}
                   <div className="flex items-center gap-2">
                     <span className="text-sm text-muted-foreground">Rows:</span>
                     <Select
@@ -248,7 +256,6 @@ export default function RolesPage() {
                     </Select>
                   </div>
 
-                  {/* PAGE CONTROLS */}
                   <div className="flex items-center gap-2">
                     <Button
                       variant="outline"
@@ -279,7 +286,6 @@ export default function RolesPage() {
         </CardContent>
       </Card>
 
-      {/* Create Role Dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>
           <DialogHeader>
@@ -336,7 +342,6 @@ export default function RolesPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation Dialog */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

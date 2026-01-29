@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { Shield, Loader2, Eye, EyeOff } from 'lucide-react';
+import { getErrorMessage } from '@/lib/errorHandler';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -33,9 +34,11 @@ export default function Login() {
       });
       navigate('/dashboard');
     } catch (error) {
+      // The error from AuthContext is already a properly formatted Error
+      // with the message extracted by getErrorMessage
       toast({
         title: 'Login failed',
-        description: error instanceof Error ? error.message : 'Invalid credentials',
+        description: error instanceof Error ? error.message : getErrorMessage(error),
         variant: 'destructive',
       });
     } finally {
@@ -93,6 +96,7 @@ export default function Login() {
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  disabled={isLoading}
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4" />

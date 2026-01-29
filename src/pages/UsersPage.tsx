@@ -39,6 +39,7 @@ import {
   Target,
 } from 'lucide-react';
 import api from '@/services/api';
+import { getErrorMessage } from '@/lib/errorHandler';
 
 const SCOPE_TYPES = ['GLOBAL', 'CITY', 'FRANCHISE', 'STORE'] as const;
 
@@ -85,7 +86,6 @@ export default function UsersPage() {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
 
-
   const fetchUsers = async () => {
     try {
       setIsLoading(true);
@@ -102,6 +102,7 @@ export default function UsersPage() {
     } catch (err) {
       toast({
         title: 'Failed to load users',
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     } finally {
@@ -109,16 +110,15 @@ export default function UsersPage() {
     }
   };
 
-
   const fetchRoles = async () => {
     try {
       const res = await api.get('/roles');
-      // Standardized response: { status: 'success', data: { items: [...], pagination: {...} } }
       setRoles(res.data.data.items);
     } catch (err) {
       console.error('Failed to load roles:', err);
       toast({
         title: 'Failed to load roles',
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     }
@@ -131,7 +131,7 @@ export default function UsersPage() {
   useEffect(() => {
     fetchUsers();
     fetchRoles();
-  }, [page, search,limit]);
+  }, [page, search, limit]);
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -139,7 +139,10 @@ export default function UsersPage() {
 
     try {
       await api.post('/users', createForm);
-      toast({ title: 'User created successfully' });
+      toast({
+        title: 'Success',
+        description: 'User created successfully',
+      });
       setCreateOpen(false);
       setCreateForm({
         email: '',
@@ -148,10 +151,10 @@ export default function UsersPage() {
         phone: '',
       });
       fetchUsers();
-    } catch (err: any) {
+    } catch (err) {
       toast({
         title: 'Failed to create user',
-        description: err.response?.data?.message || 'Something went wrong',
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     } finally {
@@ -175,7 +178,10 @@ export default function UsersPage() {
         scopeId: payload.scopeType === 'GLOBAL' ? null : payload.scopeId,
       });
 
-      toast({ title: 'Staff user created successfully' });
+      toast({
+        title: 'Success',
+        description: 'Staff user created successfully',
+      });
       setCreateOpen(false);
       setCreateForm({
         email: '',
@@ -190,10 +196,10 @@ export default function UsersPage() {
       });
       setIsStaff(false);
       fetchUsers();
-    } catch (err: any) {
+    } catch (err) {
       toast({
         title: 'Failed to create staff user',
-        description: err.response?.data?.message || 'Something went wrong',
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     } finally {
@@ -208,13 +214,15 @@ export default function UsersPage() {
       });
 
       toast({
-        title: `User ${user.isActive ? 'deactivated' : 'activated'}`,
+        title: 'Success',
+        description: `User ${user.isActive ? 'deactivated' : 'activated'} successfully`,
       });
 
       fetchUsers();
-    } catch {
+    } catch (err) {
       toast({
-        title: 'Failed to update status',
+        title: 'Failed to update user status',
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     }
@@ -229,15 +237,18 @@ export default function UsersPage() {
         roleCode: selectedRole,
       });
 
-      toast({ title: 'Role assigned successfully' });
+      toast({
+        title: 'Success',
+        description: 'Role assigned successfully',
+      });
       setRoleDialogOpen(false);
       setSelectedRole('');
       setSelectedUser(null);
       fetchUsers();
-    } catch (err: any) {
+    } catch (err) {
       toast({
         title: 'Failed to assign role',
-        description: err.response?.data?.message || 'Something went wrong',
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     } finally {
@@ -255,16 +266,19 @@ export default function UsersPage() {
         scopeId: selectedScopeType === 'GLOBAL' ? null : selectedScopeId,
       });
 
-      toast({ title: 'Scope assigned successfully' });
+      toast({
+        title: 'Success',
+        description: 'Scope assigned successfully',
+      });
       setScopeDialogOpen(false);
       setSelectedScopeType('GLOBAL');
       setSelectedScopeId('');
       setSelectedUser(null);
       fetchUsers();
-    } catch (err: any) {
+    } catch (err) {
       toast({
         title: 'Failed to assign scope',
-        description: err.response?.data?.message || 'Something went wrong',
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     } finally {
@@ -275,7 +289,6 @@ export default function UsersPage() {
   const getUserScope = async (userId: string) => {
     try {
       const res = await api.get(`/users/${userId}/scope`);
-      // Standardized response: { status: 'success', data: {...} }
       return res.data.data;
     } catch (err: any) {
       if (err.response?.status === 404) {
@@ -283,7 +296,8 @@ export default function UsersPage() {
       }
 
       toast({
-        title: 'Error fetching scope',
+        title: 'Failed to fetch user scope',
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
       return null;
@@ -293,21 +307,23 @@ export default function UsersPage() {
   const handleRemoveScope = async (userId: string) => {
     try {
       await api.delete(`/users/${userId}/scope`);
-      toast({ title: 'Scope unassigned successfully' });
+      toast({
+        title: 'Success',
+        description: 'Scope removed successfully',
+      });
       setScopeDialogOpen(false);
       setSelectedScopeType('GLOBAL');
       setSelectedScopeId('');
       setSelectedUser(null);
       fetchUsers();
-    } catch {
+    } catch (err) {
       toast({
         title: 'Failed to remove scope',
+        description: getErrorMessage(err),
         variant: 'destructive',
       });
     }
   };
-
-
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -429,7 +445,6 @@ export default function UsersPage() {
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex justify-end gap-2">
-                              {/* VIEW USER */}
                               <Button
                                 variant="outline"
                                 size="sm"
@@ -441,6 +456,7 @@ export default function UsersPage() {
                                   } catch (err) {
                                     toast({
                                       title: 'Failed to load user details',
+                                      description: getErrorMessage(err),
                                       variant: 'destructive',
                                     });
                                   }
@@ -449,7 +465,6 @@ export default function UsersPage() {
                                 View
                               </Button>
 
-                              {/* ROLE */}
                               <Button
                                 variant="outline"
                                 size="sm"
@@ -462,7 +477,7 @@ export default function UsersPage() {
                                 <UserCog className="mr-1 h-3.5 w-3.5" />
                                 Role
                               </Button>
-                              {/* SCOPE */}
+
                               <Button
                                 variant="outline"
                                 size="sm"
@@ -498,7 +513,6 @@ export default function UsersPage() {
                 </p>
 
                 <div className="flex items-center gap-3">
-                  {/* LIMIT SELECT */}
                   <div className="flex items-center gap-2">
                     <span className="text-sm text-muted-foreground">Rows:</span>
                     <Select
@@ -518,7 +532,6 @@ export default function UsersPage() {
                     </Select>
                   </div>
 
-                  {/* PAGINATION */}
                   <div className="flex items-center gap-2">
                     <Button
                       variant="outline"
@@ -544,8 +557,6 @@ export default function UsersPage() {
                   </div>
                 </div>
               </div>
-
-
             </>
           )}
         </CardContent>
@@ -586,7 +597,8 @@ export default function UsersPage() {
               if (isStaff) {
                 if (!staffForm.roleCode) {
                   toast({
-                    title: 'Role is required for staff user',
+                    title: 'Validation Error',
+                    description: 'Role is required for staff user',
                     variant: 'destructive',
                   });
                   return;
@@ -594,7 +606,8 @@ export default function UsersPage() {
 
                 if (!staffForm.scopeType) {
                   toast({
-                    title: 'Scope type is required',
+                    title: 'Validation Error',
+                    description: 'Scope type is required',
                     variant: 'destructive',
                   });
                   return;
@@ -602,7 +615,8 @@ export default function UsersPage() {
 
                 if (staffForm.scopeType !== 'GLOBAL' && !staffForm.scopeId) {
                   toast({
-                    title: 'Scope ID is required for non-global scope',
+                    title: 'Validation Error',
+                    description: 'Scope ID is required for non-global scope',
                     variant: 'destructive',
                   });
                   return;
@@ -966,8 +980,8 @@ export default function UsersPage() {
               <span className="col-span-2">
                 <span
                   className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${selectedUser?.isActive
-                    ? 'bg-green-100 text-green-800'
-                    : 'bg-red-100 text-red-800'
+                      ? 'bg-green-100 text-green-800'
+                      : 'bg-red-100 text-red-800'
                     }`}
                 >
                   {selectedUser?.isActive ? 'Active' : 'Inactive'}

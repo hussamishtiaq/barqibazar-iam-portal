@@ -1,6 +1,11 @@
 
+// ============================================
+// AuthContext.tsx - WITH PROPER ERROR MESSAGES
+// ============================================
+
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import api from '@/services/api';
+import { getErrorMessage } from '@/lib/errorHandler';
 
 type AuthUser = {
   id: string;
@@ -35,20 +40,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const isAuthenticated = !!accessToken;
 
   const login = async (email: string, password: string) => {
-    const res = await api.post('/users/login', { email, password });
-    // Standardized response: { status: 'success', data: { access, refresh, ... } }
-    const { access, refresh } = res.data.data;
+    try {
+      const res = await api.post('/users/login', { email, password });
+      const { access, refresh } = res.data.data;
 
-    // 🔥 set token immediately for axios
-    (window as any).__accessToken = access;
+      // Set token immediately for axios
+      (window as any).__accessToken = access;
+      setAccessToken(access);
+      localStorage.setItem('refreshToken', refresh);
 
-    setAccessToken(access);
-    localStorage.setItem('refreshToken', refresh);
-
-    // now token is guaranteed to exist
-    const me = await api.get('/users/me');
-    // Standardized response: { status: 'success', data: {...} }
-    setUser(me.data.data);
+      // Fetch user data
+      const me = await api.get('/users/me');
+      setUser(me.data.data);
+    } catch (error) {
+      // Re-throw with proper error message
+      const message = getErrorMessage(error);
+      throw new Error(message);
+    }
   };
 
   const logout = () => {
@@ -66,17 +74,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     api
       .post('/users/refresh', { refresh: refreshToken })
       .then(async (res) => {
-        // Standardized response: { status: 'success', data: { access, refresh } }
         const access = res.data.data.access;
         const refresh = res.data.data.refresh;
 
         (window as any).__accessToken = access;
-
         setAccessToken(access);
         localStorage.setItem('refreshToken', refresh);
 
         const me = await api.get('/users/me');
-        // Standardized response: { status: 'success', data: {...} }
         setUser(me.data.data);
       })
       .catch(() => {
