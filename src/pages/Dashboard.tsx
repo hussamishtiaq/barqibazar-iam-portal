@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import {
   Card,
@@ -7,7 +6,8 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Users, Shield, UserCheck, UserX, Loader2 } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Users, Shield, UserCheck, UserX } from 'lucide-react';
 import api from '@/services/api';
 
 interface Stats {
@@ -15,6 +15,41 @@ interface Stats {
   activeUsers: number;
   inactiveUsers: number;
   totalRoles: number;
+}
+
+// Skeleton for stat cards
+function StatCardSkeleton() {
+  return (
+    <Card className="relative overflow-hidden">
+      <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-8 w-8 rounded-lg" />
+      </CardHeader>
+      <CardContent>
+        <Skeleton className="h-9 w-16 mb-2" />
+        <Skeleton className="h-3 w-32" />
+      </CardContent>
+    </Card>
+  );
+}
+
+// Skeleton for recent users
+function RecentUserSkeleton() {
+  return (
+    <div className="flex items-center justify-between rounded-lg border p-4">
+      <div className="flex items-center gap-4">
+        <Skeleton className="h-10 w-10 rounded-full" />
+        <div className="space-y-2">
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-3 w-48" />
+        </div>
+      </div>
+      <div className="flex items-center gap-3">
+        <Skeleton className="h-6 w-20 rounded-full" />
+        <Skeleton className="h-6 w-16 rounded-full" />
+      </div>
+    </div>
+  );
 }
 
 export default function Dashboard() {
@@ -29,7 +64,6 @@ export default function Dashboard() {
         api.get('/roles'),
       ]);
 
-      // Standardized response: { status: 'success', data: { items: [...], pagination: {...} } }
       const users = usersRes.data.data.items;
 
       setStats({
@@ -42,7 +76,6 @@ export default function Dashboard() {
       setRecentUsers(users.slice(0, 5));
     } catch (err) {
       console.error('Failed to load dashboard stats:', err);
-      // silent fail — dashboard should never crash UX
     } finally {
       setIsLoading(false);
     }
@@ -51,14 +84,6 @@ export default function Dashboard() {
   useEffect(() => {
     loadStats();
   }, []);
-
-  if (isLoading) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
 
   const statCards = [
     {
@@ -104,22 +129,31 @@ export default function Dashboard() {
 
       {/* Stats Grid */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {statCards.map((stat) => (
-          <Card key={stat.title} className="relative overflow-hidden">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">
-                {stat.title}
-              </CardTitle>
-              <div className={`rounded-lg p-2 ${stat.bg}`}>
-                <stat.icon className={`h-4 w-4 ${stat.color}`} />
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">{stat.value}</div>
-              <p className="text-xs text-muted-foreground">{stat.description}</p>
-            </CardContent>
-          </Card>
-        ))}
+        {isLoading ? (
+          <>
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+          </>
+        ) : (
+          statCards.map((stat) => (
+            <Card key={stat.title} className="relative overflow-hidden">
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">
+                  {stat.title}
+                </CardTitle>
+                <div className={`rounded-lg p-2 ${stat.bg}`}>
+                  <stat.icon className={`h-4 w-4 ${stat.color}`} />
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="text-3xl font-bold">{stat.value}</div>
+                <p className="text-xs text-muted-foreground">{stat.description}</p>
+              </CardContent>
+            </Card>
+          ))
+        )}
       </div>
 
       {/* Recent Users */}
@@ -129,7 +163,15 @@ export default function Dashboard() {
           <CardDescription>Latest registered users in the system</CardDescription>
         </CardHeader>
         <CardContent>
-          {recentUsers.length === 0 ? (
+          {isLoading ? (
+            <div className="space-y-4">
+              <RecentUserSkeleton />
+              <RecentUserSkeleton />
+              <RecentUserSkeleton />
+              <RecentUserSkeleton />
+              <RecentUserSkeleton />
+            </div>
+          ) : recentUsers.length === 0 ? (
             <p className="py-8 text-center text-muted-foreground">No users found</p>
           ) : (
             <div className="space-y-4">
@@ -159,10 +201,11 @@ export default function Dashboard() {
                       </span>
                     )}
                     <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${user.isActive
+                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                        user.isActive
                           ? 'bg-success/10 text-success'
                           : 'bg-destructive/10 text-destructive'
-                        }`}
+                      }`}
                     >
                       {user.isActive ? 'Active' : 'Inactive'}
                     </span>

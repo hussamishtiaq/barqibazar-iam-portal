@@ -40,11 +40,11 @@ export function DashboardLayout() {
         />
       )}
 
-      {/* Sidebar */}
+      {/* Sidebar - Now ALWAYS visible on desktop (lg:block) */}
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 w-64 transform bg-sidebar transition-transform duration-200 ease-in-out lg:relative lg:translate-x-0',
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+          'fixed inset-y-0 left-0 z-50 w-64 bg-sidebar transition-transform duration-200 ease-in-out lg:block',
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         )}
       >
         <div className="flex h-full flex-col">
@@ -117,8 +117,8 @@ export function DashboardLayout() {
         </div>
       </aside>
 
-      {/* Main content */}
-      <div className="flex flex-1 flex-col">
+      {/* Main content - Add left margin on desktop to account for sidebar */}
+      <div className="flex flex-1 flex-col lg:ml-64">
         {/* Mobile header */}
         <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b bg-background px-4 lg:hidden">
           <Button

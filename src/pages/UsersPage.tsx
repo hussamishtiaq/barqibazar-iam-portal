@@ -3,6 +3,7 @@ import { User, Role } from '@/types/index';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
   TableBody,
@@ -42,6 +43,39 @@ import api from '@/services/api';
 import { getErrorMessage } from '@/lib/errorHandler';
 
 const SCOPE_TYPES = ['GLOBAL', 'CITY', 'FRANCHISE', 'STORE'] as const;
+
+// Skeleton for table rows
+function TableRowSkeleton() {
+  return (
+    <TableRow>
+      <TableCell>
+        <div className="flex items-center gap-3">
+          <Skeleton className="h-9 w-9 rounded-full" />
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-3 w-48" />
+          </div>
+        </div>
+      </TableCell>
+      <TableCell>
+        <Skeleton className="h-6 w-20 rounded-full" />
+      </TableCell>
+      <TableCell>
+        <Skeleton className="h-6 w-16 rounded-full" />
+      </TableCell>
+      <TableCell>
+        <Skeleton className="h-6 w-12" />
+      </TableCell>
+      <TableCell className="text-right">
+        <div className="flex justify-end gap-2">
+          <Skeleton className="h-8 w-16" />
+          <Skeleton className="h-8 w-20" />
+          <Skeleton className="h-8 w-20" />
+        </div>
+      </TableCell>
+    </TableRow>
+  );
+}
 
 export default function UsersPage() {
   const [isStaff, setIsStaff] = useState(false);
@@ -292,7 +326,7 @@ export default function UsersPage() {
       return res.data.data;
     } catch (err: any) {
       if (err.response?.status === 404) {
-        return null; // no scope assigned → normal case
+        return null;
       }
 
       toast({
@@ -323,6 +357,13 @@ export default function UsersPage() {
         variant: 'destructive',
       });
     }
+  };
+
+  // Helper function to get role code from role name
+  const getRoleCodeFromName = (roleName: string | null): string => {
+    if (!roleName) return '';
+    const role = roles.find(r => r.name === roleName);
+    return role?.code || '';
   };
 
   return (
@@ -370,199 +411,202 @@ export default function UsersPage() {
           </div>
         </CardHeader>
         <CardContent>
-          {isLoading ? (
-            <div className="flex h-64 items-center justify-center">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
-          ) : (
-            <>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>User</TableHead>
-                      <TableHead>Role</TableHead>
-                      <TableHead>Scope</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>User</TableHead>
+                  <TableHead>Role</TableHead>
+                  <TableHead>Scope</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {isLoading ? (
+                  <>
+                    <TableRowSkeleton />
+                    <TableRowSkeleton />
+                    <TableRowSkeleton />
+                    <TableRowSkeleton />
+                    <TableRowSkeleton />
+                  </>
+                ) : users.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="h-24 text-center">
+                      No users found
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  users.map((user) => (
+                    <TableRow key={user.id}>
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                            {user.fullName
+                              ?.split(' ')
+                              .map((n) => n[0])
+                              .join('')
+                              .toUpperCase()
+                              .slice(0, 2) || 'U'}
+                          </div>
+                          <div>
+                            <p className="font-medium">{user.fullName}</p>
+                            <p className="text-sm text-muted-foreground">
+                              {user.email}
+                            </p>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        {user.role ? (
+                          <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium">
+                            {user.role}
+                          </span>
+                        ) : (
+                          <span className="text-sm text-muted-foreground">
+                            Not assigned
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {user.scopeType ? (
+                          <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-medium">
+                            {user.scopeType}
+                          </span>
+                        ) : (
+                          <span className="text-sm text-muted-foreground">
+                            Not assigned
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Switch
+                          checked={user.isActive}
+                          onCheckedChange={() => handleStatusToggle(user)}
+                        />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={async () => {
+                              try {
+                                const res = await api.get(`/users/${user.id}`);
+                                setSelectedUser(res.data.data);
+                                setViewUserOpen(true);
+                              } catch (err) {
+                                toast({
+                                  title: 'Failed to load user details',
+                                  description: getErrorMessage(err),
+                                  variant: 'destructive',
+                                });
+                              }
+                            }}
+                          >
+                            View
+                          </Button>
+
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setSelectedUser(user);
+                              // FIX: Set the current role code if user has a role
+                              setSelectedRole(getRoleCodeFromName(user.role));
+                              setRoleDialogOpen(true);
+                            }}
+                          >
+                            <UserCog className="mr-1 h-3.5 w-3.5" />
+                            Role
+                          </Button>
+
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={async () => {
+                              setSelectedUser(user);
+                              setScopeDialogOpen(true);
+
+                              const scope = await getUserScope(user.id);
+                              if (scope) {
+                                setSelectedScopeType(scope.scopeType);
+                                setSelectedScopeId(scope.scopeId ?? '');
+                              } else {
+                                setSelectedScopeType('GLOBAL');
+                                setSelectedScopeId('');
+                              }
+                            }}
+                          >
+                            <Target className="mr-1 h-3.5 w-3.5" />
+                            Scope
+                          </Button>
+                        </div>
+                      </TableCell>
                     </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {users.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={5} className="h-24 text-center">
-                          No users found
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      users.map((user) => (
-                        <TableRow key={user.id}>
-                          <TableCell>
-                            <div className="flex items-center gap-3">
-                              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                                {user.fullName
-                                  ?.split(' ')
-                                  .map((n) => n[0])
-                                  .join('')
-                                  .toUpperCase()
-                                  .slice(0, 2) || 'U'}
-                              </div>
-                              <div>
-                                <p className="font-medium">{user.fullName}</p>
-                                <p className="text-sm text-muted-foreground">
-                                  {user.email}
-                                </p>
-                              </div>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            {user.role ? (
-                              <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium">
-                                {user.role}
-                              </span>
-                            ) : (
-                              <span className="text-sm text-muted-foreground">
-                                Not assigned
-                              </span>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            {user.scopeType ? (
-                              <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-medium">
-                                {user.scopeType}
-                              </span>
-                            ) : (
-                              <span className="text-sm text-muted-foreground">
-                                Not assigned
-                              </span>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            <Switch
-                              checked={user.isActive}
-                              onCheckedChange={() => handleStatusToggle(user)}
-                            />
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex justify-end gap-2">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={async () => {
-                                  try {
-                                    const res = await api.get(`/users/${user.id}`);
-                                    setSelectedUser(res.data.data);
-                                    setViewUserOpen(true);
-                                  } catch (err) {
-                                    toast({
-                                      title: 'Failed to load user details',
-                                      description: getErrorMessage(err),
-                                      variant: 'destructive',
-                                    });
-                                  }
-                                }}
-                              >
-                                View
-                              </Button>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
 
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                  setSelectedUser(user);
-                                  setSelectedRole('');
-                                  setRoleDialogOpen(true);
-                                }}
-                              >
-                                <UserCog className="mr-1 h-3.5 w-3.5" />
-                                Role
-                              </Button>
+          {!isLoading && (
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-muted-foreground">
+                Showing {users.length} of {meta.total} users
+              </p>
 
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={async () => {
-                                  setSelectedUser(user);
-                                  setScopeDialogOpen(true);
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-muted-foreground">Rows:</span>
+                  <Select
+                    value={String(limit)}
+                    onValueChange={(v) => setLimit(Number(v))}
+                  >
+                    <SelectTrigger className="h-8 w-[90px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PAGE_SIZES.map((size) => (
+                        <SelectItem key={size} value={String(size)}>
+                          {size}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
 
-                                  const scope = await getUserScope(user.id);
-                                  if (scope) {
-                                    setSelectedScopeType(scope.scopeType);
-                                    setSelectedScopeId(scope.scopeId ?? '');
-                                  } else {
-                                    setSelectedScopeType('GLOBAL');
-                                    setSelectedScopeId('');
-                                  }
-                                }}
-                              >
-                                <Target className="mr-1 h-3.5 w-3.5" />
-                                Scope
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={meta.page <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
 
-              <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm text-muted-foreground">
-                  Showing {users.length} of {meta.total} users
-                </p>
+                  <span className="text-sm">
+                    Page {meta.page} of {meta.totalPages}
+                  </span>
 
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm text-muted-foreground">Rows:</span>
-                    <Select
-                      value={String(limit)}
-                      onValueChange={(v) => setLimit(Number(v))}
-                    >
-                      <SelectTrigger className="h-8 w-[90px]">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {PAGE_SIZES.map((size) => (
-                          <SelectItem key={size} value={String(size)}>
-                            {size}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={meta.page <= 1}
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    >
-                      <ChevronLeft className="h-4 w-4" />
-                    </Button>
-
-                    <span className="text-sm">
-                      Page {meta.page} of {meta.totalPages}
-                    </span>
-
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={meta.page >= meta.totalPages}
-                      onClick={() => setPage((p) => p + 1)}
-                    >
-                      <ChevronRight className="h-4 w-4" />
-                    </Button>
-                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={meta.page >= meta.totalPages}
+                    onClick={() => setPage((p) => p + 1)}
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
                 </div>
               </div>
-            </>
+            </div>
           )}
         </CardContent>
       </Card>
 
-      {/* Create User Dialog */}
+      {/* Create User Dialog - UNCHANGED */}
       <Dialog
         open={createOpen}
         onOpenChange={(open) => {
@@ -780,7 +824,7 @@ export default function UsersPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Assign Role Dialog */}
+      {/* Assign Role Dialog - FIXED */}
       <Dialog
         open={roleDialogOpen}
         onOpenChange={(open) => {
@@ -799,6 +843,12 @@ export default function UsersPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
+            {selectedUser?.role && (
+              <div className="rounded-md bg-muted p-3 text-sm">
+                <p className="font-medium">Current Role:</p>
+                <p className="text-muted-foreground">{selectedUser.role}</p>
+              </div>
+            )}
             <div className="space-y-2">
               <Label htmlFor="assign-role-select">Role</Label>
               <Select value={selectedRole} onValueChange={setSelectedRole}>
@@ -844,7 +894,7 @@ export default function UsersPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Assign Scope Dialog */}
+      {/* Assign Scope Dialog - UNCHANGED */}
       <Dialog
         open={scopeDialogOpen}
         onOpenChange={(open) => {
@@ -943,7 +993,7 @@ export default function UsersPage() {
         </DialogContent>
       </Dialog>
 
-      {/* View User Dialog */}
+      {/* View User Dialog - UNCHANGED */}
       <Dialog open={viewUserOpen} onOpenChange={setViewUserOpen}>
         <DialogContent>
           <DialogHeader>
@@ -979,10 +1029,11 @@ export default function UsersPage() {
               <span className="font-medium">Status:</span>
               <span className="col-span-2">
                 <span
-                  className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${selectedUser?.isActive
+                  className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                    selectedUser?.isActive
                       ? 'bg-green-100 text-green-800'
                       : 'bg-red-100 text-red-800'
-                    }`}
+                  }`}
                 >
                   {selectedUser?.isActive ? 'Active' : 'Inactive'}
                 </span>
