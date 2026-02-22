@@ -42,7 +42,7 @@ import {
 import api from '@/services/api';
 import { getErrorMessage } from '@/lib/errorHandler';
 
-const SCOPE_TYPES = ['GLOBAL', 'CITY', 'FRANCHISE', 'STORE'] as const;
+const SCOPE_TYPES = ['GLOBAL', 'CITY', 'FRANCHISE', 'STORE','USER'] as const;
 
 // Skeleton for table rows
 function TableRowSkeleton() {

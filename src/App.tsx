@@ -14,6 +14,9 @@ import RolesPage from "./pages/RolesPage";
 import NotFound from "./pages/NotFound";
 import ForgetPassword from "./pages/ForgetPassword";
 import ResetPassword from "./pages/ResetPassword";
+import Register from "./pages/Register";
+import VerifyEmail from "./pages/VerifyEmail";
+import OAuthCallback from "./pages/ OAuthCallback";
 
 const queryClient = new QueryClient();
 
@@ -26,7 +29,11 @@ const App = () => (
           <Sonner />
           <Routes>
             <Route path="/" element={<Index />} />
+            <Route path="/register" element={<Register/>} />
+            <Route path="/verify-email" element={<VerifyEmail/>} />
             <Route path="/login" element={<Login />} />
+            <Route path="/auth/callback" element={<OAuthCallback/>} />
+
             <Route path="/forgot-password" element={<ForgetPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route

@@ -1,6 +1,5 @@
-
 // ============================================
-// AuthContext.tsx - WITH PROPER ERROR MESSAGES
+// AuthContext.tsx - FIXED WITH OAUTH SUPPORT
 // ============================================
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
@@ -23,6 +22,7 @@ type AuthContextType = {
   user: AuthUser | null;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
+  setAuthTokens: (access: string, refresh: string) => Promise<void>;  // NEW: For OAuth
 };
 
 const AuthContext = createContext<AuthContextType>({} as AuthContextType);
@@ -37,6 +37,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     (window as any).__accessToken = accessToken;
   }, [accessToken]);
 
+  useEffect(() => {
+    const storedAccess = localStorage.getItem('accessToken');
+    if (storedAccess) {
+      setAccessToken(storedAccess);
+      (window as any).__accessToken = storedAccess;
+    }
+  }, []);
+
   const isAuthenticated = !!accessToken;
 
   const login = async (email: string, password: string) => {
@@ -47,7 +55,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       // Set token immediately for axios
       (window as any).__accessToken = access;
       setAccessToken(access);
+      localStorage.setItem('accessToken', access);
       localStorage.setItem('refreshToken', refresh);
+
 
       // Fetch user data
       const me = await api.get('/users/me');
@@ -59,9 +69,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   };
 
+  /**
+   * NEW: Set auth tokens (used by OAuth callback)
+   * @param access - Access token
+   * @param refresh - Refresh token
+   */
+  const setAuthTokens = async (access: string, refresh: string) => {
+    try {
+      // Set tokens
+      (window as any).__accessToken = access;
+      setAccessToken(access);
+      localStorage.setItem('accessToken', access);
+      localStorage.setItem('refreshToken', refresh);
+
+
+      // Fetch user data
+      const me = await api.get('/users/me');
+      setUser(me.data.data);
+    } catch (error) {
+      const message = getErrorMessage(error);
+      throw new Error(message);
+    }
+  };
+
   const logout = () => {
     setAccessToken(null);
     setUser(null);
+    localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
     (window as any).__accessToken = null;
   };
@@ -79,6 +113,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
         (window as any).__accessToken = access;
         setAccessToken(access);
+        localStorage.setItem('accessToken', access);
         localStorage.setItem('refreshToken', refresh);
 
         const me = await api.get('/users/me');
@@ -91,7 +126,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   return (
     <AuthContext.Provider
-      value={{ isAuthenticated, accessToken, user, login, logout }}
+      value={{
+        isAuthenticated,
+        accessToken,
+        user,
+        login,
+        logout,
+        setAuthTokens  // Now properly included
+      }}
     >
       {children}
     </AuthContext.Provider>
