@@ -16,7 +16,7 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const { login, isAuthenticated } = useAuth();
+  const { login, isAuthenticated,getRedirectPathByRole } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -32,16 +32,22 @@ export default function Login() {
     setIsLoading(true);
 
     try {
-      await login(email, password);
+      const user = await login(email, password);
+
+      const redirectPath = getRedirectPathByRole(user.role);
+      navigate(redirectPath);
+
       toast({
         title: 'Welcome back!',
         description: 'Successfully logged in.',
       });
-      navigate('/dashboard');
+
     } catch (error) {
       toast({
         title: 'Login failed',
-        description: error instanceof Error ? error.message : getErrorMessage(error),
+        description: error instanceof Error
+          ? error.message
+          : getErrorMessage(error),
         variant: 'destructive',
       });
     } finally {
@@ -63,7 +69,7 @@ export default function Login() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-primary/5" />
-      
+
       <Card className="relative w-full max-w-md animate-fade-in border-border/50 shadow-xl">
         <CardHeader className="space-y-4 text-center">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-primary shadow-lg">
@@ -76,7 +82,7 @@ export default function Login() {
             </CardDescription>
           </div>
         </CardHeader>
-        
+
         <CardContent>
           {/* OAuth Error Alert */}
           {oauthError && (
@@ -147,7 +153,7 @@ export default function Login() {
                 className="h-11"
               />
             </div>
-            
+
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label htmlFor="password">Password</Label>

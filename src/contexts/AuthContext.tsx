@@ -20,9 +20,12 @@ type AuthContextType = {
   isAuthenticated: boolean;
   accessToken: string | null;
   user: AuthUser | null;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) =>  Promise<AuthUser>;
   logout: () => void;
-  setAuthTokens: (access: string, refresh: string) => Promise<void>;  // NEW: For OAuth
+  setAuthTokens: (access: string, refresh: string) => Promise<void>;
+  isSuperAdmin: () => boolean;
+  getRedirectPathByRole: (role: string) => string;
+
 };
 
 const AuthContext = createContext<AuthContextType>({} as AuthContextType);
@@ -32,6 +35,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
+
+  const getRedirectPathByRole = (role: string) => {
+    switch (role) {
+      case 'SUPER_ADMIN':
+        return '/dashboard';
+
+      default:
+        return '/unauthorized';
+    }
+  };
+  const isSuperAdmin = () => {
+    return user?.role === 'SUPER_ADMIN';
+  };
 
   useEffect(() => {
     (window as any).__accessToken = accessToken;
@@ -52,18 +68,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       const res = await api.post('/users/login', { email, password });
       const { access, refresh } = res.data.data;
 
-      // Set token immediately for axios
       (window as any).__accessToken = access;
       setAccessToken(access);
       localStorage.setItem('accessToken', access);
       localStorage.setItem('refreshToken', refresh);
 
-
-      // Fetch user data
+      // Fetch user data once
       const me = await api.get('/users/me');
-      setUser(me.data.data);
+      const userData = me.data.data;
+
+      setUser(userData);
+
+      return userData; // 🔥 return user
+
     } catch (error) {
-      // Re-throw with proper error message
       const message = getErrorMessage(error);
       throw new Error(message);
     }
@@ -132,7 +150,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         user,
         login,
         logout,
-        setAuthTokens  // Now properly included
+        setAuthTokens,
+        isSuperAdmin,
+        getRedirectPathByRole
       }}
     >
       {children}

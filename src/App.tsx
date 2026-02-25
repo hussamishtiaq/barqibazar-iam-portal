@@ -39,7 +39,7 @@ const App = () => (
             <Route
               path="/dashboard"
               element={
-                <ProtectedRoute>
+                <ProtectedRoute requiredRole="SUPER_ADMIN">
                   <DashboardLayout />
                 </ProtectedRoute>
               }
